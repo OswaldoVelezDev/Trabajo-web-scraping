@@ -150,4 +150,4 @@ jobs:
           EXPECTED_SHA: ${{ needs.scrape.outputs.sha }}
         run: |
           pip install pytest requests
-          pytest tests/e2e -v
+          pytest --noconftest tests/e2e -v
