@@ -68,7 +68,7 @@ jobs:
         run: |
           for i in $(seq 1 20); do curl -fs localhost:8000/health && break; sleep 2; done
           pip install pytest requests
-          BASE_URL=http://localhost:8000 EXPECTED_SHA=${{ github.sha }} pytest tests/e2e -v
+          BASE_URL=http://localhost:8000 EXPECTED_SHA=${{ github.sha }} pytest --noconftest tests/e2e -v
       - name: Logs del contenedor
         if: always()
         run: docker logs app
