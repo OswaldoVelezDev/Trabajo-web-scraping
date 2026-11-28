@@ -1,0 +1,74 @@
+# Integración continua: se ejecuta en cada push y en cada Pull Request hacia main.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint (flake8 / PEP 8)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install flake8
+      - run: flake8
+
+  test:
+    name: Pruebas (Python ${{ matrix.python }})
+    needs: lint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Instalar dependencias
+        run: |
+          pip install -r requirements-dev.txt
+          pip install -e .
+      - name: Pytest con cobertura (mínimo 85 %)
+        run: pytest --cov --cov-report=term-missing --cov-report=xml --cov-fail-under=85
+      - name: Publicar reporte de cobertura
+        if: matrix.python == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+
+  docker:
+    name: Build y prueba del contenedor
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir imagen
+        run: docker build --build-arg GIT_SHA=${{ github.sha }} -t alkosto-monitor:ci .
+      - name: Levantar contenedor
+        run: docker run -d --name app -p 8000:8000 alkosto-monitor:ci
+      - name: Prueba de humo (E2E) contra el contenedor
+        run: |
+          for i in $(seq 1 20); do curl -fs localhost:8000/health && break; sleep 2; done
+          pip install pytest requests
+          BASE_URL=http://localhost:8000 EXPECTED_SHA=${{ github.sha }} pytest tests/e2e -v
+      - name: Logs del contenedor
+        if: always()
+        run: docker logs app

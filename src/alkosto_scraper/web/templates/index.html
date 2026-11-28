@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monitor de precios iPhone · Alkosto</title>
+  <style>
+    :root { --fondo:#f6f7f9; --card:#fff; --texto:#1d2330; --suave:#667085; --acento:#1f5fbf; --ok:#1a7f4b; --borde:#e4e7ec; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--fondo); color:var(--texto); }
+    header { background:#14213d; color:#fff; padding:20px 32px; }
+    header h1 { margin:0; font-size:22px; }
+    header p { margin:4px 0 0; color:#c9d3e6; font-size:13px; }
+    main { max-width:1180px; margin:0 auto; padding:24px 20px 48px; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+    .kpi, .card { background:var(--card); border:1px solid var(--borde); border-radius:10px; padding:16px; }
+    .kpi span { display:block; color:var(--suave); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+    .kpi strong { font-size:22px; }
+    .grid { display:grid; grid-template-columns:1.3fr 1fr; gap:16px; margin-top:16px; }
+    @media (max-width:860px){ .grid { grid-template-columns:1fr; } }
+    h2 { font-size:16px; margin:0 0 12px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--borde); }
+    th { color:var(--suave); font-weight:600; }
+    td.num, th.num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .badge { background:#e8f5ee; color:var(--ok); border-radius:6px; padding:2px 6px; font-weight:600; }
+    .barra { height:10px; background:var(--acento); border-radius:3px; }
+    form { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+    select, button { padding:6px 10px; border:1px solid var(--borde); border-radius:6px; background:#fff; }
+    button { background:var(--acento); color:#fff; border:none; cursor:pointer; }
+    a { color:var(--acento); }
+    footer { color:var(--suave); font-size:12px; margin-top:24px; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Monitor de precios de iPhone en Alkosto</h1>
+  <p>Datos extraídos con Scrapy · actualizados por GitHub Actions ·
+     última extracción: {{ meta.fecha_extraccion or "sin datos" }} (fuente: {{ meta.fuente or "—" }})</p>
+</header>
+<main>
+  <section class="kpis">
+    <div class="kpi"><span>Productos</span><strong>{{ resumen.productos }}</strong></div>
+    <div class="kpi"><span>Modelos</span><strong>{{ resumen.modelos }}</strong></div>
+    <div class="kpi"><span>Precio mínimo</span><strong>{{ resumen.precio_min|cop }}</strong></div>
+    <div class="kpi"><span>Precio promedio</span><strong>{{ resumen.precio_promedio|cop }}</strong></div>
+    <div class="kpi"><span>Con descuento</span><strong>{{ resumen.con_descuento }}</strong></div>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>Precio mínimo por modelo</h2>
+      {% set maximo = (modelos|map(attribute='precio_min')|max) if modelos else 1 %}
+      <table>
+        <tr><th>Modelo</th><th class="num">Ref.</th><th>Desde</th><th class="num"></th></tr>
+        {% for m in modelos %}
+        <tr>
+          <td>{{ m.modelo }}</td><td class="num">{{ m.productos }}</td>
+          <td style="width:45%"><div class="barra" style="width:{{ (100 * m.precio_min / maximo)|round(1) }}%"></div></td>
+          <td class="num">{{ m.precio_min|cop }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+    <div class="card">
+      <h2>Mayores descuentos</h2>
+      <table>
+        <tr><th>Producto</th><th class="num">Antes</th><th class="num">Ahora</th><th class="num">%</th></tr>
+        {% for p in top %}
+        <tr><td>{{ p.nombre }}</td><td class="num">{{ p.precio|cop }}</td>
+            <td class="num">{{ p.precio_final|cop }}</td>
+            <td class="num"><span class="badge">-{{ p.descuento_pct }}%</span></td></tr>
+        {% else %}
+        <tr><td colspan="4">No hay descuentos en esta extracción.</td></tr>
+        {% endfor %}
+      </table>
+      {% if historico|length > 1 %}
+      <h2 style="margin-top:18px">Precio promedio por extracción</h2>
+      <table>
+        {% for h in historico %}<tr><td>{{ h.fecha }}</td><td class="num">{{ h.precio_final|cop }}</td></tr>{% endfor %}
+      </table>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:16px">
+    <h2>Catálogo ({{ productos|length }})</h2>
+    <form method="get">
+      <label>Modelo
+        <select name="modelo">
+          <option value="">Todos</option>
+          {% for m in modelos %}<option value="{{ m.modelo }}" {% if m.modelo == modelo_sel %}selected{% endif %}>{{ m.modelo }}</option>{% endfor %}
+        </select>
+      </label>
+      <label><input type="checkbox" name="descuento" value="1" {% if solo_desc %}checked{% endif %}> Solo con descuento</label>
+      <button type="submit">Filtrar</button>
+    </form>
+    <table>
+      <tr><th>Producto</th><th>Color</th><th class="num">GB</th><th class="num">Precio</th><th class="num">Desc.</th><th class="num">Stock</th></tr>
+      {% for p in productos %}
+      <tr>
+        <td><a href="{{ p.url }}" target="_blank" rel="noopener">{{ p.nombre }}</a></td>
+        <td>{{ p.color or "—" }}</td>
+        <td class="num">{{ p.almacenamiento_gb|int if p.almacenamiento_gb else "—" }}</td>
+        <td class="num">{{ p.precio_final|cop }}</td>
+        <td class="num">{% if p.descuento_pct %}<span class="badge">-{{ p.descuento_pct }}%</span>{% endif %}</td>
+        <td class="num">{{ p.stock|int if p.stock is not none else "—" }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </section>
+  <footer>
+    API: <a href="/api/resumen">/api/resumen</a> · <a href="/api/productos">/api/productos</a> · <a href="/health">/health</a>
+    · versión {{ version }} · commit {{ commit }} · Proyecto académico IU Digital de Antioquia
+  </footer>
+</main>
+</body>
+</html>
