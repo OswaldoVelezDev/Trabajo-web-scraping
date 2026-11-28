@@ -1,0 +1,14 @@
+# Blueprint de Render (Infraestructura como código)
+services:
+  - type: web
+    name: alkosto-iphone-monitor
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: main
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: false   # el despliegue lo dispara GitHub Actions (deploy hook)
+    envVars:
+      - key: PORT
+        value: "8000"

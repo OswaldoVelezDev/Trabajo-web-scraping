@@ -1,0 +1,4 @@
+scrapy>=2.11
+pandas>=2.1
+flask>=3.0
+gunicorn>=22
