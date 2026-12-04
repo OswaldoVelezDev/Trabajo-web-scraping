@@ -74,7 +74,7 @@ jobs:
         run: |
           echo "### Extracción" >> $GITHUB_STEP_SUMMARY
           cat data/metadata.json >> $GITHUB_STEP_SUMMARY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: datos-${{ github.run_number }}
           path: data/*.csv
